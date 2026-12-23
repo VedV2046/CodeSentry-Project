@@ -10,6 +10,8 @@ require("dotenv").config();
 const { GoogleGenAI } = require("@google/genai");
 const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
+const db = require("./db");
+
 async function cloneRepo(url) {
     if(!isValidRepoUrl(url)) {
         throw new Error("Invalid Repo URL");
