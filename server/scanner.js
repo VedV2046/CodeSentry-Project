@@ -127,7 +127,7 @@ async function askGemini(prompt) {
     return response.text;
 }
 
-async function askGeminiWithRetry(prompt, tries = 3) {
+async function askGeminiWithRetry(prompt, tries = 5) {
   for (let i = 1; i <= tries; i++) {
     try {
       return await askGemini(prompt);
@@ -156,7 +156,7 @@ function parseAnswer(text) {
     }
 }
 
-async function enrichAll(findings, batchSize = 5) {
+async function enrichAll(findings, batchSize = 2) {
     const out = [];
     for(let i=0; i<findings.length; i+=batchSize) {
         const batch = findings.slice(i, i + batchSize);
@@ -203,11 +203,26 @@ async function saveFindings(scanId, findings) {
     }
 }
 
+async function processScan(scanId) {
+    try {
+      const res = await db.query("SELECT repo_url FROM scans WHERE id = $1", [scanId]);
+      const repoURL = res.rows[0].repo_url;
+
+      await db.query("UPDATE scans SET status = 'running' WHERE id = $1", [scanId]);
+
+      const findings = await scanRepo(repoURL);
+      const enriched = await enrichAll(findings);
+      await saveFindings(scanId, enriched);
+
+      await db.query("UPDATE scans SET status = 'done' WHERE id = $1", [scanId]);
+    }
+    catch(err) {
+      console.error("Scan Failed", err.message);
+      await db.query("UPDATE scans SET status = 'failed' WHERE id = $1", [scanId, err.message]);
+    }
+}
+
 //test
-fs.readFile("findings.json", "utf-8")
-  .then(JSON.parse)
-  .then((findings) => enrichAll(findings.slice(0, 6)))
-  .then((result) => saveFindings(1, result))
-  .then(() => console.log("saved"))
-  .catch((err) => console.error("Error:", err.message))
+processScan(1)
+  .then(() => console.log("finished"))
   .finally(() => process.exit());
