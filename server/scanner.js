@@ -181,8 +181,33 @@ async function enrichAll(findings, batchSize = 5) {
     return out
 }
 
+async function saveFindings(scanId, findings) {
+    for(const f of findings) {
+      await db.query(
+        `INSERT INTO findings
+        (scan_id, rule_id, severity, file_path, message, line, snippet, explanation, fix, likely_false_positive)
+        VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
+        [
+          scanId,
+          f.rule_id,
+          f.severity,
+          f.file_path,
+          f.message,
+          f.line,
+          f.snippet,
+          f.explanation,
+          f.fix,
+          f.likely_false_positive,
+        ]
+      );
+    }
+}
+
 //test
 fs.readFile("findings.json", "utf-8")
   .then(JSON.parse)
   .then((findings) => enrichAll(findings.slice(0, 6)))
-  .then((result) => console.log(result.filter((f) => f.explanation).length, "of", result.length, "have AI explanations"));
+  .then((result) => saveFindings(1, result))
+  .then(() => console.log("saved"))
+  .catch((err) => console.error("Error:", err.message))
+  .finally(() => process.exit());
