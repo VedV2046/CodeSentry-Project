@@ -242,4 +242,4 @@ async function fillMissing(scanId) {
   }
 }
 
-module.exports = { processScan };
+module.exports = { processScan, isValidRepoUrl };
