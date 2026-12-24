@@ -13,15 +13,15 @@ const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 const db = require("./db");
 
 async function cloneRepo(url) {
-    if(!isValidRepoUrl(url)) {
-        throw new Error("Invalid Repo URL");
-    }
+  if (!isValidRepoUrl(url)) {
+    throw new Error("Invalid Repo URL");
+  }
 
-    const dir = await fs.mkdtemp(path.join(os.tmpdir(), "scan-"));
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "scan-"));
 
-    await execFileAsync("git", ["clone", "--depth", "1", "--", url, dir]);
+  await execFileAsync("git", ["clone", "--depth", "1", "--", url, dir]);
 
-    return dir;
+  return dir;
 }
 
 async function runSemgrep(dir) {
@@ -49,52 +49,52 @@ async function scanRepo(url) {
   try {
     const results = await runSemgrep(dir);
     return await Promise.all(
-        results.map(async(r) => ({
-            ...toFinding(r),
-            snippet: await getSnippet(dir, r.path, r.start.line),
-        }))
+      results.map(async (r) => ({
+        ...toFinding(r),
+        snippet: await getSnippet(dir, r.path, r.start.line),
+      }))
     );
   } finally {
     await cleanup(dir);
   }
 }
 
-function isValidRepoUrl(url) { 
-    //  Returns true only if starts with 
-    //  https://github.com/has the shape https://github.com/owner/repocontains 
-    //  only letters, numbers, -, _ and . in the owner and repo parts
-    
-    const pattern = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/;
-    return pattern.test(url)
+function isValidRepoUrl(url) {
+  //  Returns true only if starts with 
+  //  https://github.com/has the shape https://github.com/owner/repocontains 
+  //  only letters, numbers, -, _ and . in the owner and repo parts
+
+  const pattern = /^https:\/\/github\.com\/[\w.-]+\/[\w.-]+$/;
+  return pattern.test(url)
 
 }
 
 function toFinding(r) {
-    return {
-        rule_id: r.check_id,
-        severity: r.extra.severity,
-        file_path: r.path.replaceAll("\\", "/"),
-        message: r.extra.message,
-        line: r.start.line
-    };
+  return {
+    rule_id: r.check_id,
+    severity: r.extra.severity,
+    file_path: r.path.replaceAll("\\", "/"),
+    message: r.extra.message,
+    line: r.start.line
+  };
 }
 
 async function getSnippet(dir, filePath, line) {
-    try{
-        const full = path.resolve(dir, filePath);
+  try {
+    const full = path.resolve(dir, filePath);
 
-        if(!full.startsWith(path.resolve(dir) + path.sep)) return "";
+    if (!full.startsWith(path.resolve(dir) + path.sep)) return "";
 
-        const text = await fs.readFile(full, "utf-8");
-        const lines = text.split("\n");
+    const text = await fs.readFile(full, "utf-8");
+    const lines = text.split("\n");
 
-        const start = Math.max(0, line-6);
-        const end = Math.max(0, line+6);
-        return lines.slice(start, end).join("\n");
-    }
-    catch {
-        return "";
-    }
+    const start = Math.max(0, line - 6);
+    const end = Math.max(0, line + 6);
+    return lines.slice(start, end).join("\n");
+  }
+  catch {
+    return "";
+  }
 }
 
 function buildPrompt(f) {
@@ -120,11 +120,11 @@ function buildPrompt(f) {
 }
 
 async function askGemini(prompt) {
-    const response = await ai.models.generateContent({
-      model: process.env.GEMINI_MODEL,
-      contents: prompt,
-    });
-    return response.text;
+  const response = await ai.models.generateContent({
+    model: process.env.GEMINI_MODEL,
+    contents: prompt,
+  });
+  return response.text;
 }
 
 async function askGeminiWithRetry(prompt, tries = 5) {
@@ -141,88 +141,109 @@ async function askGeminiWithRetry(prompt, tries = 5) {
 }
 
 function parseAnswer(text) {
-    try{
-      const cleaned = text.replace(/```json|```/g, "").trim();
-      const data = JSON.parse(cleaned);
+  try {
+    const cleaned = text.replace(/```json|```/g, "").trim();
+    const data = JSON.parse(cleaned);
 
-      return {
-        explanation: String(data.explanation ?? ""),
-        fix: String(data.fix ?? ""),
-        likely_false_positive: data.likely_false_positive === true,
-      };
-    }
-    catch{
-      return null;
-    }
+    return {
+      explanation: String(data.explanation ?? ""),
+      fix: String(data.fix ?? ""),
+      likely_false_positive: data.likely_false_positive === true,
+    };
+  }
+  catch {
+    return null;
+  }
 }
 
 async function enrichAll(findings, batchSize = 2) {
-    const out = [];
-    for(let i=0; i<findings.length; i+=batchSize) {
-        const batch = findings.slice(i, i + batchSize);
+  const out = [];
+  for (let i = 0; i < findings.length; i += batchSize) {
+    const batch = findings.slice(i, i + batchSize);
 
-        const done = await Promise.all(
-          batch.map(async(f) => {
-              try {
-                const text = await askGeminiWithRetry(buildPrompt(f));
-                const answer = parseAnswer(text);
+    const done = await Promise.all(
+      batch.map(async (f) => {
+        try {
+          const text = await askGeminiWithRetry(buildPrompt(f));
+          const answer = parseAnswer(text);
 
-                return {...f, ...answer};
-              }
-              catch {
-                return f;
-              }
-          })
-        );
+          return { ...f, ...answer };
+        }
+        catch {
+          return f;
+        }
+      })
+    );
 
-        out.push(...done);
-        console.log(`done ${out.length}/${findings.length}`);
-    }
-    return out
+    out.push(...done);
+    console.log(`done ${out.length}/${findings.length}`);
+  }
+  return out
 }
 
 async function saveFindings(scanId, findings) {
-    for(const f of findings) {
-      await db.query(
-        `INSERT INTO findings
+  for (const f of findings) {
+    await db.query(
+      `INSERT INTO findings
         (scan_id, rule_id, severity, file_path, message, line, snippet, explanation, fix, likely_false_positive)
         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-        [
-          scanId,
-          f.rule_id,
-          f.severity,
-          f.file_path,
-          f.message,
-          f.line,
-          f.snippet,
-          f.explanation,
-          f.fix,
-          f.likely_false_positive,
-        ]
-      );
-    }
+      [
+        scanId,
+        f.rule_id,
+        f.severity,
+        f.file_path,
+        f.message,
+        f.line,
+        f.snippet,
+        f.explanation,
+        f.fix,
+        f.likely_false_positive,
+      ]
+    );
+  }
 }
 
 async function processScan(scanId) {
-    try {
-      const res = await db.query("SELECT repo_url FROM scans WHERE id = $1", [scanId]);
-      const repoURL = res.rows[0].repo_url;
+  try {
+    const res = await db.query("SELECT repo_url FROM scans WHERE id = $1", [scanId]);
+    const repoURL = res.rows[0].repo_url;
 
-      await db.query("UPDATE scans SET status = 'running' WHERE id = $1", [scanId]);
+    await db.query("UPDATE scans SET status = 'running' WHERE id = $1", [scanId]);
 
-      const findings = await scanRepo(repoURL);
-      const enriched = await enrichAll(findings);
-      await saveFindings(scanId, enriched);
+    const findings = await scanRepo(repoURL);
+    const enriched = await enrichAll(findings);
+    await saveFindings(scanId, enriched);
 
-      await db.query("UPDATE scans SET status = 'done' WHERE id = $1", [scanId]);
-    }
-    catch(err) {
-      console.error("Scan Failed", err.message);
-      await db.query("UPDATE scans SET status = 'failed' WHERE id = $1", [scanId, err.message]);
-    }
+    await db.query("UPDATE scans SET status = 'done' WHERE id = $1", [scanId]);
+  }
+  catch (err) {
+    console.error("Scan Failed", err.message);
+    await db.query("UPDATE scans SET status = 'failed', error = $2 WHERE id = $1", [scanId, err.message]);
+  }
+}
+
+async function fillMissing(scanId) {
+  const res = await db.query(
+    "SELECT * FROM findings WHERE scan_id = $1 AND explanation IS NULL", [scanId]
+  );
+  console.log(res.rows.length, "Findings need AI");
+
+  const enriched = await enrichAll(res.rows);
+
+  for (const f of enriched) {
+    if (!f.explanation) continue;
+    await db.query(
+      ` UPDATE findings
+        SET explanation = $1, fix = $2, likely_false_positive = $3
+        WHERE id = $4
+      `,
+      [f.explanation, f.fix, f.likely_false_positive, f.id]
+    )
+  }
 }
 
 //test
-processScan(1)
-  .then(() => console.log("finished"))
+fillMissing(1)
+  .then(() => console.log("filled"))
+  .catch((err) => console.error("Error:", err.message))
   .finally(() => process.exit());
