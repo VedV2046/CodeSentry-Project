@@ -242,8 +242,4 @@ async function fillMissing(scanId) {
   }
 }
 
-//test
-fillMissing(1)
-  .then(() => console.log("filled"))
-  .catch((err) => console.error("Error:", err.message))
-  .finally(() => process.exit());
+module.exports = { processScan };
