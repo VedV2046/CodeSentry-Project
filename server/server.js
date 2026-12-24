@@ -34,6 +34,26 @@ app.post("/api/scans", async (req, res) => {
     }
 });
 
+app.get("/api/scans/:id", async (req, res) => {
+    try {
+        const scan = await db.query(`SELECT * FROM scans WHERE id = $1`, [req.params.id]);
+        if(scan.rows.length === 0) {
+            return res.status(404).json({ error: "Scan Not Found" });
+        }
+        
+        const findings = await db.query(
+            `SELECT * FROM findings WHERE scan_id = $1
+            ORDER BY CASE severity WHEN 'ERROR' THEN 1 WHEN 'WARNING' THEN 2 ELSE 3 END, id`,
+            [req.params.id]
+        );
+        res.json({ ...scan.rows[0], findings: findings.rows });
+    }
+    catch(err) {
+        console.error(err);
+        res.status(500).json({ error: "Could Not Load Scan" });
+    }
+});
+
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
     console.log(`Server running on PORT ${PORT}`);
