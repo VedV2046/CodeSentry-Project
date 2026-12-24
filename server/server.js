@@ -4,6 +4,9 @@ const express = require("express");
 const app = express();
 app.use(express.json());
 
+const cors = require("cors");
+app.use(cors({ origin: process.env.CLIENT_ORIGIN || "http://localhost:5173" }));
+
 const db = require("./db");
 const { processScan, isValidRepoUrl } = require("./scanner");
 
