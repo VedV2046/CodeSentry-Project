@@ -19,7 +19,12 @@ async function cloneRepo(url) {
 
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), "scan-"));
 
-  await execFileAsync("git", ["clone", "--depth", "1", "--", url, dir]);
+  try {
+    await execFileAsync("git", ["clone", "--depth", "1", "--", url, dir], { timeout: 60 * 1000 });
+  } catch (err) {
+    await fs.rm(dir, { recursive: true, force: true });
+    throw err;
+  }
 
   return dir;
 }
@@ -211,8 +216,13 @@ async function processScan(scanId) {
     await db.query("UPDATE scans SET status = 'running' WHERE id = $1", [scanId]);
 
     const findings = await scanRepo(repoURL);
-    const enriched = await enrichAll(findings);
-    await saveFindings(scanId, enriched);
+    const MAX_AI = 50;
+    const toEnrich = findings.slice(0, MAX_AI);
+    const rest = findings.slice(MAX_AI);
+    console.log("total:", findings.length, "ai:", toEnrich.length, "rest:", rest.length);
+
+    const enriched = await enrichAll(toEnrich);
+    await saveFindings(scanId, [...enriched, ...rest]);
 
     await db.query("UPDATE scans SET status = 'done' WHERE id = $1", [scanId]);
   }

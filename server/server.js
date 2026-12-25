@@ -1,5 +1,12 @@
 require("dotenv").config();
 const express = require("express");
+const rateLimit = require("express-rate-limit");
+
+const scanLimiter = rateLimit({
+    windowMs: 60*60*1000,
+    limit: Number(process.env.SCAN_LIMIT) || 5,
+    message: { error: "too many scans, try again later" }, 
+});
 
 const app = express();
 app.use(express.json());
@@ -14,7 +21,7 @@ app.get("/api/health", (req, res) => {
     res.json({ status: "ok" });
 });
 
-app.post("/api/scans", async (req, res) => {
+app.post("/api/scans", scanLimiter, async (req, res) => {
     const {repoUrl} = req.body;
 
     if(!isValidRepoUrl(repoUrl)) {
