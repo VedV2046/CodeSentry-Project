@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react';
 import './App.css'
+import Footer from './footer.jsx';
 
 const API = import.meta.env.VITE_API_URL;
 
@@ -69,16 +70,20 @@ function App() {
   }, [scan?.id, scan?.status]);
 
   return(
-    <div className="app">
-      <h1 className='title'>CodeSentry</h1>
-      <h2 className='subtitle'>Securing GitHub Repositories With AI</h2>
-      <input className='url-input' placeholder='https://github.com/owner/repo' value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)}/>
-      <button className='scan-btn' onClick={startScan}>Scan</button>
+    <div className='page'>
+      <div className="app">
+        <h1 className='title'>CodeSentry</h1>
+        <h2 className='subtitle'>Securing GitHub Repositories With AI</h2>
+        <input className='url-input' placeholder='https://github.com/owner/repo' value={repoUrl} onChange={(e) => setRepoUrl(e.target.value)}/>
+        <button className='scan-btn' onClick={startScan}>Scan</button>
 
-      {error && <p className='error'>{error}</p>}
-      {scan && <p className='scan-id'>Scan #{scan.id} is {scan.status}</p>}
-      {scan?.status === "failed" && <p className="error">{scan.error}</p>}
-      {scan?.findings?.map((f) => <FindingCard className='findings' key={f.id} f={f} />)}
+        {error && <p className='error'>{error}</p>}
+        {scan && <p className='scan-id'>Scan #{scan.id} is {scan.status}</p>}
+        {scan?.status === "failed" && <p className="error">{scan.error}</p>}
+        {scan?.findings?.map((f) => <FindingCard className='findings' key={f.id} f={f} />)}
+      </div>
+      
+      <Footer></Footer>
     </div>
   )
 }
