@@ -6,7 +6,7 @@ function Footer({onHome, onDiscover}) {
         if (typeof onHome === 'function') {
             onHome();
         } else {
-            window.location.assign('/');
+            window.location.assign('https://github.com/VedV2046/CodeSentry-Project');
         }
     };
 
@@ -29,7 +29,7 @@ function Footer({onHome, onDiscover}) {
                 <p className="footer-copy">© 2026 CodeSentry. All rights reserved.</p>
 
                 <div className="footer-links">
-                    <button type="button" className="link-button" onClick={handleHome}>Home</button>
+                    <button type="button" className="link-button" onClick={handleHome}>Github</button>
                 </div>
             </div>
         </footer>
