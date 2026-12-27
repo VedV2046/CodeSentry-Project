@@ -9,6 +9,7 @@ const scanLimiter = rateLimit({
 });
 
 const app = express();
+app.set("trust proxy", 1);
 app.use(express.json());
 
 const cors = require("cors");
